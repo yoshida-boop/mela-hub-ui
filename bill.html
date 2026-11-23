@@ -170,7 +170,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 </div>
 
 <div id="scrPrev" class="hide">
-  <div class="sec"><div class="sum" id="psum"></div></div>
+  <div class="sec"><div class="sum" id="psum"></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" type="button" id="pdfsave">PDFを保存</button><a class="btn" id="pdfopen" href="#" target="_blank" rel="noopener">Driveで開く</a></div></div>
   <div class="prev"><div class="prevwrap" id="prevwrap"><iframe id="pframe" title="請求書プレビュー"></iframe></div></div>
   <div class="note" id="linenote" style="margin:10px 2px"></div>
 </div>
@@ -367,7 +367,9 @@ $('issue').onclick=async()=>{
   }catch(e){ pg.fail(); toast('発行できませんでした: '+(e.message||e)); }
 };
 
+async function savePdfLocal(r){ const b=$('pdfsave'); const pg=progress(b,'用意中',5); try{ const file=await pdfFile(r); pg.done(); if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){ try{ await navigator.share({files:[file],title:file.name}); return; }catch(e){ if(e&&e.name==='AbortError') return; } } const u=URL.createObjectURL(file); const a=document.createElement('a'); a.href=u; a.download=file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(u); a.remove(); },60000); toast('ダウンロードしました: '+file.name); }catch(e){ pg.fail(); toast('保存できませんでした: '+(e.message||e)); } }
 function showPreview(r){
+  const ps=$('pdfsave'), po=$('pdfopen'); if(ps){ ps.onclick=()=>savePdfLocal(r); ps.disabled=!r.pdf; } if(po){ po.href=r.pdf||'#'; po.classList.toggle('hide',!r.pdf); }
   const acc=(S.boot&&S.boot.accounts||[]).find(a=>a.id===(r.accountId||$('acct').value)); $('psum').innerHTML=`<div><span>宛名</span>${esc(r.to)}</div><div><span>金額（税込）</span><b>${yen(r.total)}</b></div><div><span>${isQ()?'見積番号':'請求番号'}</span>${esc(r.id)}</div><div><span>送り方</span>${esc(r.via)}${r.via==='メール'&&r.mail?`<br><small>${esc(r.mail)}</small>`:''}${r.cc?`<br><small>CC: ${esc(r.cc)}</small>`:''}</div><div style="grid-column:1/-1"><span>振込先</span>${acc?esc(acc.label+'　'+acc.name):'—'}</div>`;
   const f=$('pframe'); f.srcdoc=r.html||'<p style="font-family:sans-serif;padding:20px">プレビューを作れませんでした</p>';
   const w=$('prevwrap').clientWidth||360; const sc=w/794; f.style.transform=`scale(${sc})`; $('prevwrap').style.height=Math.round(1123*sc)+'px';
