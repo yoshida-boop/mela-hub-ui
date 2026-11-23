@@ -390,7 +390,27 @@ $('send').onclick=()=>{
     lineShare(r);
   }
 };
+/* PDFそのものを端末の共有シートからLINEへ渡す（Driveのリンク共有が会社の設定で止められていても送れる） */
+async function pdfFile(r){ const m=String(r.pdf||'').match(/[-\w]{25,}/); if(!m) throw new Error('PDFがまだありません'); const f=await call('api_fileB64',m[0]); const bin=atob(f.b64); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); return new File([u8],f.name||((isQ()?'見積書':'請求書')+'.pdf'),{type:'application/pdf'}); }
+function shareTextFor(r){ const doc=isQ()?'見積書':'請求書'; return `${r.to} 様\n\n${doc}をお送りします。\n件名　${esc(r.subject||'')}\n金額　${yen(r.total)}（税込）${r.valid?`\n有効期限　${r.valid}`:''}${r.due?`\nお支払期限　${r.due}`:''}\n\nご確認のほどよろしくお願いいたします。`.replace(/&amp;/g,'&'); }
 async function lineShare(r){
+  const doc=isQ()?'見積書':'請求書';
+  sheet(`<h3>LINEで送ります</h3><p>${doc}のPDFを相手のトークに送ります。</p><div id="shbody"><div class="skel"></div><div class="skel" style="width:70%"></div></div>`);
+  const markSent=async()=>{ try{ await call(isQ()?'api_markQuoteLineSent':'api_markLineSent',r.id); closeSheet(); done('LINEで送りました',`${esc(r.to)} 様　${yen(r.total)}<br>台帳を送付済にしました`); }catch(e){ toast('更新できませんでした: '+(e.message||e)); } };
+  let file=null; try{ file=await pdfFile(r); }catch(e){}
+  const canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  let s=null; try{ s=await call(isQ()?'api_quoteShareText':'api_lineShareText',r.id); }catch(e){ s={text:shareTextFor(r),url:'',err:String(e.message||e)}; }
+  let html='';
+  if(canFile) html+=`<button class="btn pri" type="button" id="shFile">PDFをLINEで送る</button><div class="note" style="margin:-2px 0 10px">共有先でLINEを選び、相手を選んでください</div>`;
+  if(s.url) html+=`<a class="btn ${canFile?'':'pri'}" href="https://line.me/R/share?text=${encodeURIComponent(s.text)}" id="shOpen">リンクをLINEで送る</a>`;
+  else if(!canFile) html+=`<div class="dup">この端末ではPDFを直接共有できず、Driveのリンク共有も会社の設定で止まっています。右上「一覧」からPCで開くか、メールで送ってください。</div>`;
+  html+=`<button class="btn" type="button" id="shCopy">文面をコピー</button><button class="btn" type="button" id="shDone">送った → 送付済にする</button><button class="btn ghost" type="button" id="shNo">やめる</button>`;
+  $('shbody').innerHTML=html;
+  $('shNo').onclick=closeSheet; $('shDone').onclick=markSent;
+  $('shCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(s.text); toast('コピーしました'); }catch(e){ toast('コピーできませんでした'); } };
+  const sf=$('shFile'); if(sf) sf.onclick=async()=>{ try{ await navigator.share({files:[file],text:s.text,title:`${doc} ${r.to}`}); sheet(`<h3>送れましたか？</h3><p>LINEで相手に送った場合は、送付済にしてください。</p><button class="btn pri" type="button" id="shYes">送った → 送付済にする</button><button class="btn ghost" type="button" id="shNo2">まだ</button>`); $('shYes').onclick=markSent; $('shNo2').onclick=closeSheet; }catch(e){ if(String(e.name)!=='AbortError') toast('共有できませんでした: '+(e.message||e)); } };
+}
+async function lineShare_old(r){
   sheet(`<h3>LINEで送ります</h3><p>${isQ()?'見積書':'請求書'}PDFのリンクと文面を相手のトークに送ります。</p><div id="shbody"><div class="skel"></div><div class="skel" style="width:70%"></div></div>`);
   try{
     const s=await call(isQ()?'api_quoteShareText':'api_lineShareText',r.id);
