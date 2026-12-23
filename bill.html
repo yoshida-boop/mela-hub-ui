@@ -363,7 +363,7 @@ $('issue').onclick=async()=>{
     if(r.duplicate){ pg.fail(); $('dup').classList.remove('hide'); $('dup').innerHTML=`${r.label?esc(r.why)+'：':'同じ請求がもうあります: '}${r.id?`<b>${esc(r.subject)}</b> ${yen(r.total)}（${esc(r.status)}・${esc(r.id)}）`:''}<div class="row" style="margin-top:8px"><button class="btn" type="button" id="dupopen">そちらを開く</button><button class="btn" type="button" id="dupforce">別の請求として発行</button></div>`; $('dupopen').onclick=()=>{ if(r.id) location.href=`?id=${encodeURIComponent(r.id)}&step=preview`; else { $('dup').classList.add('hide'); } }; if(!r.id) $('dupopen').textContent='直す'; $('dupforce').onclick=()=>{ S.force=true; $('dup').classList.add('hide'); $('issue').click(); }; window.scrollTo({top:0,behavior:'smooth'}); return; }
     S.force=false; const wasEdit=!!S.id; S.id=r.id; S.inv=Object.assign(r,{updated:wasEdit}); try{ localStorage.removeItem('bill-draft-'+S.kind+(isSp()?'-space':'')); }catch(e){}
     history.replaceState(null,'',`?id=${encodeURIComponent(r.id)}&step=preview`);
-    pg.done(); showPreview(r); toast(wasEdit?'更新しました':'発行しました');
+    pg.done(); showPreview(r); toast((wasEdit?'更新しました':'発行しました')+(p.recurring?(r.contract?'。毎月の請求に登録しました':'。毎月の請求には登録できていません'):''));
   }catch(e){ pg.fail(); toast('発行できませんでした: '+(e.message||e)); }
 };
 
